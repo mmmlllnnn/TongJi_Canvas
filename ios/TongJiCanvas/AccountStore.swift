@@ -3,7 +3,11 @@ import Foundation
 import Security
 import SwiftUI
 
-struct CanvasAccount: Codable, Hashable, Identifiable {
+private protocol PinnableListItem: Identifiable {
+    var isPinned: Bool { get set }
+}
+
+struct CanvasAccount: Codable, Hashable, PinnableListItem {
     let id: UUID
     var displayName: String
     let addedAt: Date
@@ -21,15 +25,51 @@ struct CanvasAccount: Codable, Hashable, Identifiable {
     }
 }
 
-struct CourseGroup: Codable, Hashable, Identifiable {
+struct CourseGroup: Codable, Hashable, PinnableListItem {
     let id: UUID
     var name: String
     var memberIDs: [UUID]
+    private var pinned: Bool?
+
+    var isPinned: Bool {
+        get { pinned == true }
+        set { pinned = newValue ? true : nil }
+    }
 
     init(id: UUID = UUID(), name: String, memberIDs: [UUID] = []) {
         self.id = id
         self.name = name
         self.memberIDs = memberIDs
+    }
+}
+
+private extension Array where Element: PinnableListItem {
+    var firstUnpinnedIndex: Int {
+        firstIndex { !$0.isPinned } ?? endIndex
+    }
+
+    func movingItems(from source: IndexSet, to destination: Int) -> Self? {
+        guard let first = source.first, let last = source.last,
+              indices.contains(first), indices.contains(last),
+              (0...count).contains(destination) else { return nil }
+
+        let boundary = firstUnpinnedIndex
+        let isPinned = first < boundary
+        guard isPinned == (last < boundary) else { return nil }
+        let target = isPinned ? Swift.min(destination, boundary) : Swift.max(destination, boundary)
+        var reordered = self
+        reordered.move(fromOffsets: source, toOffset: target)
+        return reordered
+    }
+
+    func togglingPin(for id: Element.ID) -> Self? {
+        guard let index = firstIndex(where: { $0.id == id }) else { return nil }
+        var reordered = self
+        var moved = reordered.remove(at: index)
+        moved.isPinned.toggle()
+        let destination = moved.isPinned ? 0 : firstUnpinnedIndex - 1
+        reordered.insert(moved, at: destination)
+        return reordered
     }
 }
 
@@ -59,10 +99,6 @@ final class AccountStore: ObservableObject {
     private let selectedAccountsKey = "canvas.selectedAccounts.v1"
     private let coursesKey = "canvas.courses.v1"
 
-    private var firstUnpinnedIndex: Int {
-        accounts.firstIndex { !$0.isPinned } ?? accounts.endIndex
-    }
-
     init(defaults: UserDefaults = .standard, credentialStore: (any CanvasCredentialStore)? = nil) {
         self.defaults = defaults
         keychain = credentialStore ?? CanvasKeychain(service: Bundle.main.bundleIdentifier ?? "com.mln.tongjicanvas.ios")
@@ -85,11 +121,9 @@ final class AccountStore: ObservableObject {
         if let courseData = defaults.data(forKey: coursesKey),
            let savedCourses = try? JSONDecoder().decode([CourseGroup].self, from: courseData) {
             courses = savedCourses.map { course in
-                CourseGroup(
-                    id: course.id,
-                    name: course.name,
-                    memberIDs: Self.deduplicatedIDs(course.memberIDs.filter { validIDs.contains($0) })
-                )
+                var cleaned = course
+                cleaned.memberIDs = Self.deduplicatedIDs(course.memberIDs.filter { validIDs.contains($0) })
+                return cleaned
             }
         } else {
             courses = []
@@ -127,7 +161,7 @@ final class AccountStore: ObservableObject {
 
         let account = CanvasAccount(displayName: label.isEmpty ? "未命名" : label)
         if let cookieValue { try keychain.save(cookieValue, account: account.id.uuidString) }
-        accounts.insert(account, at: firstUnpinnedIndex)
+        accounts.insert(account, at: accounts.firstUnpinnedIndex)
         selectedAccountIDs.insert(account.id)
         persistAccounts()
         persistSelectedAccounts()
@@ -164,25 +198,13 @@ final class AccountStore: ObservableObject {
     }
 
     func moveAccounts(from source: IndexSet, to destination: Int) {
-        guard let first = source.first, let last = source.last,
-              accounts.indices.contains(first), accounts.indices.contains(last),
-              (0...accounts.count).contains(destination) else { return }
-
-        let boundary = firstUnpinnedIndex
-        let isPinned = first < boundary
-        guard isPinned == (last < boundary) else { return }
-        let target = isPinned ? min(destination, boundary) : max(destination, boundary)
-        accounts.move(fromOffsets: source, toOffset: target)
+        guard let reordered = accounts.movingItems(from: source, to: destination) else { return }
+        accounts = reordered
         persistAccounts()
     }
 
     func togglePin(for account: CanvasAccount) {
-        guard let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
-        var reordered = accounts
-        var moved = reordered.remove(at: index)
-        moved.isPinned.toggle()
-        let destination = moved.isPinned ? 0 : firstUnpinnedIndex - 1
-        reordered.insert(moved, at: destination)
+        guard let reordered = accounts.togglingPin(for: account.id) else { return }
         accounts = reordered
         persistAccounts()
     }
@@ -211,6 +233,18 @@ final class AccountStore: ObservableObject {
     }
 
     // MARK: - Course Groups
+
+    func moveCourses(from source: IndexSet, to destination: Int) {
+        guard let reordered = courses.movingItems(from: source, to: destination) else { return }
+        courses = reordered
+        persistCourses()
+    }
+
+    func togglePin(for course: CourseGroup) {
+        guard let reordered = courses.togglingPin(for: course.id) else { return }
+        courses = reordered
+        persistCourses()
+    }
 
     func validMemberIDs(for course: CourseGroup) -> [UUID] {
         let validIDs = Set(accounts.map(\.id))

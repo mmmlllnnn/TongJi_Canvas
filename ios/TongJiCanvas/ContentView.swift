@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @EnvironmentObject private var accountStore: AccountStore
     @EnvironmentObject private var historyStore: SignHistoryStore
+    @State private var editMode: EditMode = .inactive
+    @State private var selectedAccount: CanvasAccount?
     @State private var storeError: String?
     @State private var isAddingManualAccount = false
     @State private var isCreatingCourse = false
@@ -75,7 +77,7 @@ struct ContentView: View {
                                     editingCourse = course
                                 } label: {
                                     HStack(spacing: 12) {
-                                        Image(systemName: "folder.fill")
+                                        Image(systemName: course.isPinned ? "pin.fill" : "folder.fill")
                                             .foregroundStyle(.tint)
                                         Text(course.name)
                                             .foregroundStyle(.primary)
@@ -83,13 +85,17 @@ struct ContentView: View {
                                         Text("\(memberCount) 名成员")
                                             .font(.caption.monospacedDigit())
                                             .foregroundStyle(.secondary)
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.tertiary)
+                                        detailIndicator
                                     }
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                            }
+                            .moveDisabled(accountStore.courses.count < 2)
+                            .swipeActions(edge: .leading) {
+                                pinButton(isPinned: course.isPinned) {
+                                    accountStore.togglePin(for: course)
+                                }
                             }
                             .swipeActions {
                                 Button(role: .destructive) {
@@ -99,6 +105,7 @@ struct ContentView: View {
                                 }
                             }
                         }
+                        .onMove(perform: accountStore.moveCourses)
                     }
                 } header: {
                     HStack {
@@ -133,33 +140,33 @@ struct ContentView: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(accountStore.selectedAccountIDs.contains(account.id) ? "取消选择\(account.displayName)" : "选择\(account.displayName)")
 
-                                NavigationLink {
-                                    CanvasAccountDetailView(account: account)
+                                Button {
+                                    selectedAccount = account
                                 } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: account.isPinned ? "pin.fill" : "person.crop.circle.fill")
                                             .foregroundStyle(.tint)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(account.displayName)
+                                                .foregroundStyle(.primary)
                                             if accountStore.cookieValue(for: account) == nil {
                                                 Text("待填写 Cookie")
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                             }
                                         }
+                                        Spacer()
+                                        detailIndicator
                                     }
+                                    .contentShape(Rectangle())
                                 }
+                                .buttonStyle(.plain)
                             }
+                            .moveDisabled(accountStore.accounts.count < 2)
                             .swipeActions(edge: .leading) {
-                                Button {
-                                    withAnimation {
-                                        accountStore.togglePin(for: account)
-                                    }
-                                } label: {
-                                    Label(account.isPinned ? "取消置顶" : "置顶",
-                                          systemImage: account.isPinned ? "pin.slash" : "pin")
+                                pinButton(isPinned: account.isPinned) {
+                                    accountStore.togglePin(for: account)
                                 }
-                                .tint(.orange)
                             }
                             .swipeActions {
                                 Button(role: .destructive) {
@@ -193,9 +200,12 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Tongji Canvas")
+            .navigationDestination(item: $selectedAccount) { account in
+                CanvasAccountDetailView(account: account)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if accountStore.accounts.count > 1 {
+                    if editMode.isEditing || accountStore.courses.count > 1 || accountStore.accounts.count > 1 {
                         EditButton()
                     }
                 }
@@ -244,6 +254,7 @@ struct ContentView: View {
                     .accessibilityLabel("添加 Canvas 账号")
                 }
             }
+            .environment(\.editMode, $editMode)
             .sheet(isPresented: $isAddingManualAccount) {
                 ManualCanvasAccountView()
             }
@@ -293,6 +304,28 @@ struct ContentView: View {
                 Text(noticeMessage ?? "")
             }
         }
+    }
+
+    @ViewBuilder
+    private var detailIndicator: some View {
+        if !editMode.isEditing {
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func pinButton(isPinned: Bool, toggle: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation {
+                toggle()
+            }
+        } label: {
+            Label(isPinned ? "取消置顶" : "置顶",
+                  systemImage: isPinned ? "pin.slash" : "pin")
+        }
+        .tint(.orange)
     }
 
     private func exportToClipboard() {
