@@ -1,0 +1,50 @@
+name: Build unsigned iOS IPA
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag, or commit to build (defaults to the workflow ref)
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - ios/**
+      - .github/workflows/build-ios-ipa.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Build and package unsigned IPA
+        run: |
+          set -euo pipefail
+          build_dir="$RUNNER_TEMP/TongJiBuild"
+          xcode_path="$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)"
+          test -n "$xcode_path"
+          export DEVELOPER_DIR="$xcode_path/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -project ios/TongJiCanvas.xcodeproj \
+            -scheme TongJiCanvas-Unsigned -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$build_dir" \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          app="$build_dir/Build/Products/Release-iphoneos/TongJiCanvas.app"
+          test -f "$app/TongJiCanvas"
+          test "$(lipo -archs "$app/TongJiCanvas")" = arm64
+          test ! -e "$app/_CodeSignature"
+          test ! -e "$app/embedded.mobileprovision"
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry TongJiCanvas-unsigned.ipa Payload
+          unzip -tq TongJiCanvas-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TongJiCanvas-unsigned
+          path: TongJiCanvas-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
