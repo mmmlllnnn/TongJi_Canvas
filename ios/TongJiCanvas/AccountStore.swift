@@ -1,11 +1,18 @@
 import Combine
 import Foundation
 import Security
+import SwiftUI
 
 struct CanvasAccount: Codable, Hashable, Identifiable {
     let id: UUID
     var displayName: String
     let addedAt: Date
+    private var pinned: Bool?
+
+    var isPinned: Bool {
+        get { pinned == true }
+        set { pinned = newValue ? true : nil }
+    }
 
     init(displayName: String) {
         id = UUID()
@@ -51,6 +58,10 @@ final class AccountStore: ObservableObject {
     private let accountsKey = "canvas.accounts.v1"
     private let selectedAccountsKey = "canvas.selectedAccounts.v1"
     private let coursesKey = "canvas.courses.v1"
+
+    private var firstUnpinnedIndex: Int {
+        accounts.firstIndex { !$0.isPinned } ?? accounts.endIndex
+    }
 
     init(defaults: UserDefaults = .standard, credentialStore: (any CanvasCredentialStore)? = nil) {
         self.defaults = defaults
@@ -116,7 +127,7 @@ final class AccountStore: ObservableObject {
 
         let account = CanvasAccount(displayName: label.isEmpty ? "未命名" : label)
         if let cookieValue { try keychain.save(cookieValue, account: account.id.uuidString) }
-        accounts.insert(account, at: 0)
+        accounts.insert(account, at: firstUnpinnedIndex)
         selectedAccountIDs.insert(account.id)
         persistAccounts()
         persistSelectedAccounts()
@@ -145,8 +156,34 @@ final class AccountStore: ObservableObject {
 
     func updateDisplayName(for account: CanvasAccount, to displayName: String) {
         guard let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
-        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        accounts[index].displayName = name.isEmpty ? "未命名" : name
+        let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.isEmpty ? "未命名" : trimmed
+        guard accounts[index].displayName != name else { return }
+        accounts[index].displayName = name
+        persistAccounts()
+    }
+
+    func moveAccounts(from source: IndexSet, to destination: Int) {
+        guard let first = source.first, let last = source.last,
+              accounts.indices.contains(first), accounts.indices.contains(last),
+              (0...accounts.count).contains(destination) else { return }
+
+        let boundary = firstUnpinnedIndex
+        let isPinned = first < boundary
+        guard isPinned == (last < boundary) else { return }
+        let target = isPinned ? min(destination, boundary) : max(destination, boundary)
+        accounts.move(fromOffsets: source, toOffset: target)
+        persistAccounts()
+    }
+
+    func togglePin(for account: CanvasAccount) {
+        guard let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
+        var reordered = accounts
+        var moved = reordered.remove(at: index)
+        moved.isPinned.toggle()
+        let destination = moved.isPinned ? 0 : firstUnpinnedIndex - 1
+        reordered.insert(moved, at: destination)
+        accounts = reordered
         persistAccounts()
     }
 
