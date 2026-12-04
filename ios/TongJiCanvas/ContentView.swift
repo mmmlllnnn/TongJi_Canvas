@@ -137,7 +137,7 @@ struct ContentView: View {
                                     CanvasAccountDetailView(account: account)
                                 } label: {
                                     HStack(spacing: 12) {
-                                        Image(systemName: "person.crop.circle.fill")
+                                        Image(systemName: account.isPinned ? "pin.fill" : "person.crop.circle.fill")
                                             .foregroundStyle(.tint)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(account.displayName)
@@ -149,6 +149,17 @@ struct ContentView: View {
                                         }
                                     }
                                 }
+                            }
+                            .swipeActions(edge: .leading) {
+                                Button {
+                                    withAnimation {
+                                        accountStore.togglePin(for: account)
+                                    }
+                                } label: {
+                                    Label(account.isPinned ? "取消置顶" : "置顶",
+                                          systemImage: account.isPinned ? "pin.slash" : "pin")
+                                }
+                                .tint(.orange)
                             }
                             .swipeActions {
                                 Button(role: .destructive) {
@@ -162,6 +173,7 @@ struct ContentView: View {
                                 }
                             }
                         }
+                        .onMove(perform: accountStore.moveAccounts)
                     }
                 } header: {
                     HStack {
@@ -182,6 +194,11 @@ struct ContentView: View {
             }
             .navigationTitle("Tongji Canvas")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if accountStore.accounts.count > 1 {
+                        EditButton()
+                    }
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
                         Button {
@@ -384,15 +401,15 @@ private struct CanvasAccountDetailView: View {
     var body: some View {
         Form {
             Section("账号名称") {
-                TextField("账号显示名称", text: $displayName)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Button("保存名称") {
-                    accountStore.updateDisplayName(for: account, to: displayName)
-                    if let updated = accountStore.accounts.first(where: { $0.id == account.id }) {
-                        displayName = updated.displayName
+                TextField("账号显示名称", text: Binding(
+                    get: { displayName },
+                    set: { name in
+                        displayName = name
+                        accountStore.updateDisplayName(for: account, to: name)
                     }
-                }
+                ))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
             }
 
             Section("Canvas 会话") {
@@ -465,7 +482,7 @@ private struct CanvasAccountDetailView: View {
                 }
             }
         }
-        .navigationTitle(account.displayName)
+        .navigationTitle(accountStore.accounts.first { $0.id == account.id }?.displayName ?? account.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
