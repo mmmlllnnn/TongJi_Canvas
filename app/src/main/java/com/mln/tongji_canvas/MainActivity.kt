@@ -36,8 +36,6 @@ import com.mln.tongji_canvas.data.SessionRepository
 import com.mln.tongji_canvas.data.SignHistoryStore
 import com.mln.tongji_canvas.ui.OAuth2LoginScreen
 import com.mln.tongji_canvas.ui.MainScreen
-import com.mln.tongji_canvas.ui.ScannerScreen
-import com.mln.tongji_canvas.ui.SimpleScannerScreen
 import com.mln.tongji_canvas.ui.EnhancedScannerScreen
 import com.mln.tongji_canvas.ui.BatchSignScreen
 import com.mln.tongji_canvas.ui.SignHistoryScreen

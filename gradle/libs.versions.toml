@@ -8,9 +8,8 @@ espressoCore = "3.4.0"
 lifecycleRuntimeKtx = "2.8.6"
 activityCompose = "1.9.3"
 composeBom = "2024.09.00"
-cameraX = "1.3.4"
-cameraMlKit = "1.4.0-beta01"
-mlkitBarcode = "17.2.0"
+cameraX = "1.4.2"
+wechatQrcode = "2.6.0"
 accompanist = "0.36.0"
 webkit = "1.11.0"
 okhttp = "4.12.0"
@@ -44,8 +43,11 @@ androidx-camera-core = { group = "androidx.camera", name = "camera-core", versio
 androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "cameraX" }
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "cameraX" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "cameraX" }
-androidx-camera-mlkit-vision = { group = "androidx.camera", name = "camera-mlkit-vision", version.ref = "cameraMlKit" }
-mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcode" }
+wechat-qrcode-opencv = { group = "com.github.jenly1314.WeChatQRCode", name = "opencv", version.ref = "wechatQrcode" }
+wechat-qrcode-opencv-arm64 = { group = "com.github.jenly1314.WeChatQRCode", name = "opencv-armv64", version.ref = "wechatQrcode" }
+wechat-qrcode-opencv-armv7a = { group = "com.github.jenly1314.WeChatQRCode", name = "opencv-armv7a", version.ref = "wechatQrcode" }
+wechat-qrcode-opencv-x86 = { group = "com.github.jenly1314.WeChatQRCode", name = "opencv-x86", version.ref = "wechatQrcode" }
+wechat-qrcode = { group = "com.github.jenly1314.WeChatQRCode", name = "wechat-qrcode", version.ref = "wechatQrcode" }
 accompanist-permissions = { group = "com.google.accompanist", name = "accompanist-permissions", version.ref = "accompanist" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

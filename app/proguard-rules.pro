@@ -11,3 +11,9 @@
 #-keepclassmembers class com.mln.tongji_canvas.** {
 #    @android.webkit.JavascriptInterface <methods>;
 #}
+
+# OpenCV & WeChatQRCode JNI bindings (upstream AARs ship empty/no consumer rules)
+-keep class org.opencv.** { *; }
+-dontwarn org.opencv.**
+-keep class com.king.wechat.qrcode.** { *; }
+-dontwarn com.king.wechat.qrcode.**
