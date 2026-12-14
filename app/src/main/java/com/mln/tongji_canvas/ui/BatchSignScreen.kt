@@ -121,6 +121,7 @@ fun BatchSignScreen(
             scanError?.let { Text(it, Modifier.padding(horizontal = 16.dp)) }
             Box(Modifier.weight(1f)) {
                 EnhancedScannerScreen { freshUrl ->
+                    if (!scanningAgain) return@EnhancedScannerScreen
                     if (SignInClient.validTarget(freshUrl)) {
                         scanningAgain = false
                         scanError = null

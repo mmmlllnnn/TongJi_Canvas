@@ -75,13 +75,16 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     
-    // CameraX + ML Kit for QR scanning
+    // CameraX + WeChat OpenCV QR engine (offline, no GMS required)
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
-    implementation(libs.androidx.camera.mlkit.vision)
-    implementation(libs.mlkit.barcode.scanning)
+    implementation(libs.wechat.qrcode.opencv)
+    implementation(libs.wechat.qrcode.opencv.arm64)
+    implementation(libs.wechat.qrcode.opencv.armv7a)
+    implementation(libs.wechat.qrcode.opencv.x86)
+    implementation(libs.wechat.qrcode)
     
     // Permissions helper
     implementation(libs.accompanist.permissions)
