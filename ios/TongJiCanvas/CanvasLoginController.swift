@@ -16,10 +16,10 @@ final class CanvasLoginController: NSObject, ObservableObject {
     let webView: WKWebView
 
     private let sessionBootstrapURL = URL(
-        string: "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=2333&rollCallToken=2333"
+        string: "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=117029&rollCallToken=00000000000000000000000000000000_NORMAL_00000000000000000000000000000000"
     )!
     private let identityProbeURL = URL(
-        string: "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=117029&rollCallToken=0000000000"
+        string: "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=117029&rollCallToken=00000000000000000000000000000000_NORMAL_00000000000000000000000000000000"
     )!
     private let sessionCookieName = "_canvas_middle_session"
     private var hasStarted = false

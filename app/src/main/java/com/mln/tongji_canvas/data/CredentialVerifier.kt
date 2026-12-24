@@ -15,7 +15,7 @@ object CredentialVerifier {
     private val namePattern = Regex("""签到人员\s*[:：]\s*([^\s<&"'，,;；]+)""")
     private val idPattern = Regex("""学号\s*/\s*工号\s*[:：]\s*([0-9A-Za-z]{4,20})""")
     private const val PROBE_URL =
-        "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=117029&rollCallToken=0000000000"
+        "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=117029&rollCallToken=00000000000000000000000000000000_NORMAL_00000000000000000000000000000000"
 
     suspend fun verify(rawCookie: String): VerifiedAccount? = withContext(Dispatchers.IO) {
         val cookie = rawCookie.trim().removePrefix("Cookie:").trim()
