@@ -261,30 +261,23 @@ fun OAuth2LoginScreen(
     fun initializeWebView() {
         webViewRef.value?.let { webView ->
             println("清除WebView残留数据...")
-            // 清除cookies
-            val cookieManager = android.webkit.CookieManager.getInstance()
-            cookieManager.removeAllCookies(null)
-            cookieManager.flush()
-            
-            // 清除WebView缓存
             webView.clearCache(true)
             webView.clearHistory()
             webView.clearFormData()
-            
-            // 重置状态
+
             isLoginDetected.value = false
             countdown.value = 0
-            
-            // 设置User-Agent
+
             webView.settings.userAgentString = getUserAgent()
             println("设置User-Agent: ${getUserAgent()}")
-            
-            // 强制刷新缓存以确保UA生效
             webView.settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            
-            // 加载登录URL
-            webView.loadUrl(loginUrl)
-            println("WebView初始化完成，加载URL: $loginUrl")
+
+            val cookieManager = android.webkit.CookieManager.getInstance()
+            cookieManager.removeAllCookies { _ ->
+                cookieManager.flush()
+                webView.loadUrl(loginUrl)
+                println("WebView初始化完成，加载URL: $loginUrl")
+            }
         }
     }
     
