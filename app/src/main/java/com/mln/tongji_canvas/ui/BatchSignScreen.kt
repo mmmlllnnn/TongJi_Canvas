@@ -1,8 +1,10 @@
 package com.mln.tongji_canvas.ui
 
+import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,8 +61,7 @@ import com.mln.tongji_canvas.data.SignResult
 import com.mln.tongji_canvas.data.SignStatus
 import com.mln.tongji_canvas.data.UserSession
 import com.mln.tongji_canvas.ui.theme.CanvasPalette
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -74,20 +75,34 @@ fun BatchSignScreen(
     val history = remember { SignHistoryStore(context) }
     val clipboard = LocalClipboardManager.current
     val results = remember { mutableStateMapOf<String, SignResult>() }
+    val webViewHostRef = remember { mutableStateOf<FrameLayout?>(null) }
     var accounts by remember { mutableStateOf<List<UserSession>>(emptyList()) }
     var running by remember { mutableStateOf(false) }
     var scanningAgain by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf<String?>(null) }
     var requestUrl by remember(targetUrl) { mutableStateOf(targetUrl) }
 
+    suspend fun awaitWebViewHost(): FrameLayout? {
+        repeat(20) {
+            webViewHostRef.value?.let { return it }
+            delay(50L)
+        }
+        return null
+    }
+
     suspend fun sign(url: String, targets: List<UserSession>) {
         running = true
         requestUrl = url
         targets.forEach { results.remove(it.id) }
-        coroutineScope {
-            targets.map { account ->
-                launch { results[account.id] = SignInClient.sign(account, url) }
-            }.joinAll()
+        val host = awaitWebViewHost()
+        if (host == null) {
+            targets.forEach { account ->
+                results[account.id] = SignResult(SignStatus.FAILED, "WebView 容器未就绪")
+            }
+        } else {
+            for (account in targets) {
+                results[account.id] = WebViewSignRunner.sign(host, account, url)
+            }
         }
         history.add(url, targets.mapNotNull { account ->
             results[account.id]?.let { account to it }
@@ -275,6 +290,13 @@ fun BatchSignScreen(
                         }
                         if (result != null) {
                             val html = result.html
+                            if (!result.signed && result.message.isNotBlank()) {
+                                Text(
+                                    result.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -340,6 +362,15 @@ fun BatchSignScreen(
             }
         }
         }
+        AndroidView(
+            factory = { ctx ->
+                FrameLayout(ctx).apply {
+                    visibility = View.INVISIBLE
+                    webViewHostRef.value = this
+                }
+            },
+            modifier = Modifier.size(1.dp).align(Alignment.TopStart)
+        )
         if (!running && retryable.isNotEmpty()) {
             Button(
                 onClick = { scanningAgain = true },

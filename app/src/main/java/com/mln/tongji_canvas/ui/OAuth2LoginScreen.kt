@@ -65,7 +65,7 @@ fun OAuth2LoginScreen(
     val isMobileUA: MutableState<Boolean> = remember { mutableStateOf(true) } // 默认使用手机UA
     
     // 直接访问Canvas登录页面，让它自动完成OAuth2.0重定向链
-    val loginUrl = "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=2333&rollCallToken=2333"
+    val loginUrl = "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=117029&rollCallToken=00000000000000000000000000000000_NORMAL_00000000000000000000000000000000"
     
     // 获取User-Agent字符串
     fun getUserAgent(): String {
@@ -261,30 +261,23 @@ fun OAuth2LoginScreen(
     fun initializeWebView() {
         webViewRef.value?.let { webView ->
             println("清除WebView残留数据...")
-            // 清除cookies
-            val cookieManager = android.webkit.CookieManager.getInstance()
-            cookieManager.removeAllCookies(null)
-            cookieManager.flush()
-            
-            // 清除WebView缓存
             webView.clearCache(true)
             webView.clearHistory()
             webView.clearFormData()
-            
-            // 重置状态
+
             isLoginDetected.value = false
             countdown.value = 0
-            
-            // 设置User-Agent
+
             webView.settings.userAgentString = getUserAgent()
             println("设置User-Agent: ${getUserAgent()}")
-            
-            // 强制刷新缓存以确保UA生效
             webView.settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            
-            // 加载登录URL
-            webView.loadUrl(loginUrl)
-            println("WebView初始化完成，加载URL: $loginUrl")
+
+            val cookieManager = android.webkit.CookieManager.getInstance()
+            cookieManager.removeAllCookies { _ ->
+                cookieManager.flush()
+                webView.loadUrl(loginUrl)
+                println("WebView初始化完成，加载URL: $loginUrl")
+            }
         }
     }
     

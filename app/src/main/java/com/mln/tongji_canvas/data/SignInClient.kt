@@ -26,12 +26,44 @@ object SignInClient {
     private val sessionCookie = Regex("(?:^|;)\\s*_canvas_middle_session=([^;\\s]+)")
     private val failure = Regex("签到失败\\s*[:：]\\s*([^\\s<]+)")
 
+    private val coursePattern = Regex("签到课程\\s*[:：]\\s*([^\\s]+)")
+
     fun validTarget(url: String): Boolean {
         val target = url.toHttpUrlOrNull() ?: return false
         return target.scheme == "https" && target.host == "canvas.tongji.edu.cn" &&
-            target.encodedPath == "/lms/mobile/forscan" &&
+            (target.encodedPath == "/lms/mobile/forscan" || target.encodedPath == "/lms/mobile/forscan/") &&
             !target.queryParameter("courseCode").isNullOrBlank() &&
             !target.queryParameter("rollCallToken").isNullOrBlank()
+    }
+
+    fun extractSessionCookie(rawAccessToken: String?): String? {
+        val raw = rawAccessToken?.removePrefix("Cookie:")?.trim().orEmpty()
+        return sessionCookie.find(raw)?.groupValues?.get(1)
+            ?: raw.takeIf { it.isNotBlank() && '=' !in it && ';' !in it }
+    }
+
+    fun classifyVisibleText(text: String, httpCode: Int?): SignResult {
+        val course = coursePattern.find(text)?.groupValues?.get(1)?.takeIf { it != "无" }
+        return when {
+            listOf("已签过", "已签到过", "已经签到", "重复签到").any(text::contains) ->
+                SignResult(SignStatus.ALREADY_SIGNED, "已签到过", httpCode, courseName = course)
+            listOf("二维码已过期", "二维码已失效", "二维码过期", "二维码失效").any(text::contains) ->
+                SignResult(SignStatus.QR_EXPIRED, "二维码已过期，请重新扫码", httpCode, courseName = course)
+            text.contains("签到超时") ->
+                SignResult(SignStatus.FAILED, "签到超时", httpCode, courseName = course)
+            text.contains("未加入此课程") ->
+                SignResult(SignStatus.NOT_ENROLLED, "未加入此课程", httpCode, courseName = course)
+            text.contains("未知错误") ->
+                SignResult(SignStatus.FAILED, "未知错误", httpCode, courseName = course)
+            text.contains("签到失败") ->
+                SignResult(SignStatus.FAILED, failure.find(text)?.groupValues?.get(1) ?: "签到失败", httpCode, courseName = course)
+            text.contains("签到成功") ->
+                SignResult(SignStatus.SUCCESS, "签到成功", httpCode, courseName = course)
+            listOf("统一身份认证", "iam.tongji.edu.cn", "请输入用户名", "扫码登录").any(text::contains) ->
+                SignResult(SignStatus.CREDENTIAL_EXPIRED, "登录已失效，请重新导入账号", httpCode, courseName = course)
+            else ->
+                SignResult(SignStatus.FAILED, "未识别的签到结果", httpCode, courseName = course)
+        }
     }
 
     suspend fun sign(session: UserSession, url: String): SignResult = withContext(Dispatchers.IO) {
@@ -39,9 +71,7 @@ object SignInClient {
         fun result(status: SignStatus, message: String, code: Int? = null, course: String? = null) =
             SignResult(status, message, code, (System.nanoTime() - started) / 1_000_000, course)
         if (!validTarget(url)) return@withContext result(SignStatus.FAILED, "签到二维码无效")
-        val raw = session.accessToken?.removePrefix("Cookie:")?.trim().orEmpty()
-        val cookie = sessionCookie.find(raw)?.groupValues?.get(1)
-            ?: raw.takeIf { it.isNotBlank() && '=' !in it && ';' !in it }
+        val cookie = extractSessionCookie(session.accessToken)
             ?: return@withContext result(SignStatus.CREDENTIAL_EXPIRED, "账号缺少 Canvas 登录凭据")
         val request = Request.Builder()
             .url(url)
@@ -60,24 +90,10 @@ object SignInClient {
                 val text = html
                     .replace(Regex("<[^>]+>"), " ")
                     .replace("&nbsp;", " ")
-                val course = Regex("签到课程\\s*[:：]\\s*([^\\s]+)")
-                    .find(text)?.groupValues?.get(1)?.takeIf { it != "无" }
-                when {
-                    listOf("已签过", "已签到过", "已经签到", "重复签到").any(text::contains) ->
-                        result(SignStatus.ALREADY_SIGNED, "已签到过", response.code, course)
-                    text.contains("二维码已过期") || text.contains("二维码已失效") ->
-                        result(SignStatus.QR_EXPIRED, "二维码已过期，请重新扫码", response.code, course)
-                    text.contains("签到超时") ->
-                        result(SignStatus.FAILED, "签到超时", response.code, course)
-                    text.contains("未加入此课程") ->
-                        result(SignStatus.NOT_ENROLLED, "未加入此课程", response.code, course)
-                    text.contains("未知错误") ->
-                        result(SignStatus.FAILED, "未知错误", response.code, course)
-                    text.contains("签到失败") ->
-                        result(SignStatus.FAILED, failure.find(text)?.groupValues?.get(1) ?: "签到失败", response.code, course)
-                    text.contains("签到成功") -> result(SignStatus.SUCCESS, "签到成功", response.code, course)
-                    else -> result(SignStatus.FAILED, "未识别的签到结果", response.code, course)
-                }.copy(html = html)
+                classifyVisibleText(text, response.code).copy(
+                    elapsedMs = (System.nanoTime() - started) / 1_000_000,
+                    html = html
+                )
             }
         } catch (e: IOException) {
             result(SignStatus.NETWORK_ERROR, "网络请求失败，请重新扫码重试")
