@@ -40,11 +40,11 @@ jobs:
           test ! -e "$app/embedded.mobileprovision"
           mkdir Payload
           cp -R "$app" Payload/
-          zip -qry TongJiCanvas-unsigned.ipa Payload
-          unzip -tq TongJiCanvas-unsigned.ipa
+          zip -qry app-ios-unsigned-release.ipa Payload
+          unzip -tq app-ios-unsigned-release.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: TongJiCanvas-unsigned
-          path: TongJiCanvas-unsigned.ipa
+          path: app-ios-unsigned-release.ipa
           if-no-files-found: error
           retention-days: 7
