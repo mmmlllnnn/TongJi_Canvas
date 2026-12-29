@@ -10,21 +10,13 @@ struct CanvasSignTarget: Equatable {
               components.host?.lowercased() == "canvas.tongji.edu.cn",
               components.port == nil || components.port == 443,
               components.user == nil,
-              components.password == nil else { return nil }
-
-        func parameter(_ name: String) -> String? {
-            let values = components.queryItems?.filter { $0.name == name } ?? []
-            guard values.count == 1,
-                  let value = values[0].value?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !value.isEmpty else { return nil }
-            return value
-        }
-
-        guard let courseCode = parameter("courseCode"),
-              parameter("rollCallToken") != nil,
+              components.password == nil,
               let url = components.url else { return nil }
+
         self.url = url
-        self.courseCode = courseCode
+        self.courseCode = components.queryItems?
+            .first(where: { $0.name == "courseCode" })?
+            .value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 }
 

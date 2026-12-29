@@ -96,12 +96,14 @@ struct CanvasScannerView: View {
             }
 
             if let scannedTarget {
-                LabeledContent("课程代码") {
-                    Text(scannedTarget.courseCode)
-                        .monospacedDigit()
+                if !scannedTarget.courseCode.isEmpty {
+                    LabeledContent("课程代码") {
+                        Text(scannedTarget.courseCode)
+                            .monospacedDigit()
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
 
                 if submittedAccounts.isEmpty {
                     Text(accountStore.accounts.isEmpty
