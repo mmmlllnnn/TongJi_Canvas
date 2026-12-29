@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -44,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -128,14 +131,14 @@ fun AboutScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 18.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(16.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                         .fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -148,7 +151,7 @@ fun AboutScreen(
                             .clip(RoundedCornerShape(12.dp)),
                         contentScale = ContentScale.Fit
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.about_app_name),
                         style = MaterialTheme.typography.headlineSmall,
@@ -164,29 +167,12 @@ fun AboutScreen(
                 }
             }
             
-            // 使用说明
-            Text(
-                text = stringResource(R.string.about_section_about),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-            
-            Text(
-                text = stringResource(R.string.about_description),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-            
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            
+            AboutDescription()
+
+            HorizontalDivider(modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
+
             // 开发者信息
-            Text(
-                text = stringResource(R.string.about_section_developer),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            AboutSectionTitle(stringResource(R.string.about_section_developer))
             
             Card(
                 modifier = Modifier
@@ -249,6 +235,87 @@ fun AboutScreen(
             
             // 底部留白
             Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun AboutDescription() {
+    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column {
+                AboutSectionTitle(stringResource(R.string.about_section_about))
+                Text(stringResource(R.string.about_description))
+            }
+            Column {
+                AboutSectionTitle(stringResource(R.string.about_section_usage))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AboutStep(
+                        number = 1,
+                        title = stringResource(R.string.about_step_add_title),
+                        body = stringResource(R.string.about_step_add_body),
+                        hint = stringResource(R.string.about_step_add_hint)
+                    )
+                    AboutStep(
+                        number = 2,
+                        title = stringResource(R.string.about_step_save_title),
+                        body = stringResource(R.string.about_step_save_body)
+                    )
+                    AboutStep(
+                        number = 3,
+                        title = stringResource(R.string.about_step_sign_title),
+                        body = stringResource(R.string.about_step_sign_body)
+                    )
+                    AboutStep(
+                        title = stringResource(R.string.about_manual_title),
+                        body = stringResource(R.string.about_manual_body)
+                    )
+                }
+            }
+            Column {
+                AboutSectionTitle(stringResource(R.string.about_section_auth))
+                Text(stringResource(R.string.about_auth_body))
+            }
+            Column {
+                AboutSectionTitle(stringResource(R.string.about_section_disclaimer))
+                Text(stringResource(R.string.about_disclaimer_usage))
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.about_disclaimer_liability))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutSectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        fontSize = 17.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(bottom = 4.dp)
+    )
+}
+
+@Composable
+private fun AboutStep(title: String, body: String, number: Int? = null, hint: String? = null) {
+    Row {
+        if (number != null) {
+            Text(
+                text = "$number.",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.width(24.dp)
+            )
+        } else {
+            Spacer(Modifier.width(24.dp))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(body)
+            if (hint != null) {
+                Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
