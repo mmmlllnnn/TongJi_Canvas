@@ -65,7 +65,7 @@ fun OAuth2LoginScreen(
     val isMobileUA: MutableState<Boolean> = remember { mutableStateOf(true) } // 默认使用手机UA
     
     // 直接访问Canvas登录页面，让它自动完成OAuth2.0重定向链
-    val loginUrl = "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=2333&rollCallToken=2333"
+    val loginUrl = "https://canvas.tongji.edu.cn/lms/mobile/forscan?courseCode=2233&rollCallToken=2233_NORMAL_2233"
     
     // 获取User-Agent字符串
     fun getUserAgent(): String {
