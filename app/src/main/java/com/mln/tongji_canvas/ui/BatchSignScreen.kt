@@ -77,7 +77,6 @@ fun BatchSignScreen(
     var accounts by remember { mutableStateOf<List<UserSession>>(emptyList()) }
     var running by remember { mutableStateOf(false) }
     var scanningAgain by remember { mutableStateOf(false) }
-    var scanError by remember { mutableStateOf<String?>(null) }
     var requestUrl by remember(targetUrl) { mutableStateOf(targetUrl) }
 
     suspend fun sign(url: String, targets: List<UserSession>) {
@@ -118,16 +117,10 @@ fun BatchSignScreen(
                 )
                 OutlinedButton(onClick = { scanningAgain = false }) { Text("取消") }
             }
-            scanError?.let { Text(it, Modifier.padding(horizontal = 16.dp)) }
             Box(Modifier.weight(1f)) {
                 EnhancedScannerScreen { freshUrl ->
-                    if (SignInClient.validTarget(freshUrl)) {
-                        scanningAgain = false
-                        scanError = null
-                        scope.launch { sign(freshUrl, retryable) }
-                    } else {
-                        scanError = "这不是同济 Canvas 签到码，请重新扫描"
-                    }
+                    scanningAgain = false
+                    scope.launch { sign(freshUrl, retryable) }
                 }
             }
         }
@@ -229,7 +222,7 @@ fun BatchSignScreen(
         ) {
             items(accounts, key = { it.id }) { account ->
                 val result = results[account.id]
-                var expanded by remember(result?.html) { mutableStateOf(false) }
+                var expanded by remember(result) { mutableStateOf(false) }
                 val (statusLabel, statusColor, statusIcon) = when {
                     result == null -> Triple("签到中", MaterialTheme.colorScheme.tertiary, Icons.Outlined.Schedule)
                     result.signed -> Triple(
@@ -280,7 +273,7 @@ fun BatchSignScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (!html.isNullOrBlank()) {
+                                if (!result.signed || !html.isNullOrBlank()) {
                                     FilledTonalButton(
                                         onClick = { expanded = !expanded },
                                         modifier = Modifier.height(32.dp),
@@ -306,8 +299,11 @@ fun BatchSignScreen(
                                     textAlign = TextAlign.End
                                 )
                             }
-                            if (!html.isNullOrBlank()) {
-                                if (expanded) {
+                            if (expanded) {
+                                if (!result.signed && html.isNullOrBlank()) {
+                                    Text(result.message, color = MaterialTheme.colorScheme.error)
+                                }
+                                if (!html.isNullOrBlank()) {
                                     AndroidView(
                                         factory = { ctx ->
                                             WebView(ctx).apply {

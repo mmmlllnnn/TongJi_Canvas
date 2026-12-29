@@ -26,37 +26,35 @@ object SignInClient {
     private val sessionCookie = Regex("(?:^|;)\\s*_canvas_middle_session=([^;\\s]+)")
     private val failure = Regex("签到失败\\s*[:：]\\s*([^\\s<]+)")
 
-    fun validTarget(url: String): Boolean {
-        val target = url.toHttpUrlOrNull() ?: return false
-        return target.scheme == "https" && target.host == "canvas.tongji.edu.cn" &&
-            target.encodedPath == "/lms/mobile/forscan" &&
-            !target.queryParameter("courseCode").isNullOrBlank() &&
-            !target.queryParameter("rollCallToken").isNullOrBlank()
-    }
-
     suspend fun sign(session: UserSession, url: String): SignResult = withContext(Dispatchers.IO) {
         val started = System.nanoTime()
         fun result(status: SignStatus, message: String, code: Int? = null, course: String? = null) =
             SignResult(status, message, code, (System.nanoTime() - started) / 1_000_000, course)
-        if (!validTarget(url)) return@withContext result(SignStatus.FAILED, "签到二维码无效")
+        val target = url.toHttpUrlOrNull()
+            ?: return@withContext result(SignStatus.FAILED, "二维码内容不是有效的网址，未发送请求")
+        // 签到路径和参数由二维码决定，账号 Cookie 只允许发往 Canvas 原站。
+        if (!target.isHttps || target.host != "canvas.tongji.edu.cn" || target.port != 443) {
+            return@withContext result(SignStatus.FAILED, "非 Canvas 地址，未发送请求")
+        }
         val raw = session.accessToken?.removePrefix("Cookie:")?.trim().orEmpty()
         val cookie = sessionCookie.find(raw)?.groupValues?.get(1)
             ?: raw.takeIf { it.isNotBlank() && '=' !in it && ';' !in it }
             ?: return@withContext result(SignStatus.CREDENTIAL_EXPIRED, "账号缺少 Canvas 登录凭据")
         val request = Request.Builder()
-            .url(url)
+            .url(target)
             .header("Cookie", "_canvas_middle_session=$cookie")
             .get()
             .build()
         try {
             client.newCall(request).execute().use { response ->
-                if (response.code in 300..399 || response.code == 401 || response.code == 403) {
-                    return@withContext result(SignStatus.CREDENTIAL_EXPIRED, "登录已失效，请重新导入账号", response.code)
-                }
-                if (!response.isSuccessful) {
-                    return@withContext result(SignStatus.FAILED, "HTTP ${response.code}", response.code)
-                }
                 val html = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    return@withContext when (response.code) {
+                        in 300..399 -> result(SignStatus.FAILED, "服务器返回重定向，未跟随跳转，请检查登录状态或重新扫码", response.code)
+                        401, 403 -> result(SignStatus.CREDENTIAL_EXPIRED, "登录已失效或无权访问，请检查账号", response.code)
+                        else -> result(SignStatus.FAILED, "HTTP ${response.code} ${response.message}".trim(), response.code)
+                    }.copy(html = html)
+                }
                 val text = html
                     .replace(Regex("<[^>]+>"), " ")
                     .replace("&nbsp;", " ")
@@ -65,7 +63,7 @@ object SignInClient {
                 when {
                     listOf("已签过", "已签到过", "已经签到", "重复签到").any(text::contains) ->
                         result(SignStatus.ALREADY_SIGNED, "已签到过", response.code, course)
-                    text.contains("二维码已过期") || text.contains("二维码已失效") ->
+                    text.contains("二维码过期") || text.contains("二维码已失效") ->
                         result(SignStatus.QR_EXPIRED, "二维码已过期，请重新扫码", response.code, course)
                     text.contains("签到超时") ->
                         result(SignStatus.FAILED, "签到超时", response.code, course)
@@ -80,7 +78,13 @@ object SignInClient {
                 }.copy(html = html)
             }
         } catch (e: IOException) {
-            result(SignStatus.NETWORK_ERROR, "网络请求失败，请重新扫码重试")
+            val reason = when (e) {
+                is java.net.UnknownHostException -> "无法解析服务器地址"
+                is java.net.SocketTimeoutException -> "网络请求超时"
+                is javax.net.ssl.SSLException -> "HTTPS 安全连接失败"
+                else -> "网络请求失败（${e.javaClass.simpleName}）"
+            }
+            result(SignStatus.NETWORK_ERROR, reason)
         }
     }
 }

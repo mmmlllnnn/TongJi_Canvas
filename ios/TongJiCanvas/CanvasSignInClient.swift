@@ -9,8 +9,6 @@ struct CanvasSignTarget: Equatable {
               components.scheme?.lowercased() == "https",
               components.host?.lowercased() == "canvas.tongji.edu.cn",
               components.port == nil || components.port == 443,
-              // Classroom QR codes use this endpoint both with and without a trailing slash.
-              ["/lms/mobile/forscan", "/lms/mobile/forscan/"].contains(components.percentEncodedPath),
               components.user == nil,
               components.password == nil else { return nil }
 
@@ -147,7 +145,7 @@ enum CanvasSignInClient {
             if ["已签过", "已签到过", "已经签到", "重复签到"].contains(where: text.contains) {
                 return finish(.alreadySigned, "该课程已签到", code: response.statusCode, course: course)
             }
-            if text.contains("二维码已过期") || text.contains("二维码已失效") {
+            if text.contains("二维码过期") || text.contains("二维码已失效") {
                 return finish(.expiredQR, "签到二维码已过期", code: response.statusCode, course: course)
             }
             if text.contains("未加入此课程") {
