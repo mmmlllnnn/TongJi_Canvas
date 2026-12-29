@@ -5,8 +5,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +58,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import coil.compose.AsyncImage
 import com.mln.tongji_canvas.BuildConfig
+import com.mln.tongji_canvas.data.ContributorRepository
+import com.mln.tongji_canvas.ui.theme.CanvasPalette
 import com.mln.tongji_canvas.ui.theme.Canvas_batch_signTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -169,55 +176,21 @@ fun AboutScreen(
             
             AboutDescription()
 
-            HorizontalDivider(modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // 开发者信息
-            AboutSectionTitle(stringResource(R.string.about_section_developer))
-            
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // 开发者头像
-                    Image(
-                        painter = painterResource(id = R.drawable.developer),
-                        contentDescription = stringResource(R.string.about_developer_avatar_desc),
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape),
-                        contentScale = ContentScale.Crop
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                CreditGroup(stringResource(R.string.about_section_developer)) {
+                    DeveloperRow(
+                        name = stringResource(R.string.about_developer_name),
+                        onFeedbackClick = { uriHandler.openUri(githubUrl) }
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.about_developer_name),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.about_github_label),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            textDecoration = TextDecoration.Underline,
-                            modifier = Modifier.clickable {
-                                uriHandler.openUri(githubUrl)
-                            }
-                        )
-                    }
                 }
+                ContributorList()
             }
-            
+
             // 动态内容
             if (dynamicContent.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -235,6 +208,94 @@ fun AboutScreen(
             
             // 底部留白
             Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun ContributorList() {
+    val context = LocalContext.current
+    val contributors by remember(context) { ContributorRepository.contributors(context) }
+        .collectAsState(initial = emptyList())
+    if (contributors.isEmpty()) return
+
+    CreditGroup(stringResource(R.string.about_section_contributors)) {
+        contributors.forEach { contributor ->
+            DeveloperRow(name = contributor.login, avatarUrl = contributor.avatarUrl)
+        }
+    }
+}
+
+@Composable
+private fun CreditGroup(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AboutSectionTitle(label)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isSystemInDarkTheme()) CanvasPalette.MidnightCard else CanvasPalette.Snow,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) { content() }
+        }
+    }
+}
+
+@Composable
+private fun DeveloperRow(
+    name: String,
+    avatarUrl: String? = null,
+    onFeedbackClick: (() -> Unit)? = null
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val avatar = Modifier.size(40.dp).clip(CircleShape)
+        if (avatarUrl == null) {
+            Image(
+                painter = painterResource(R.drawable.developer),
+                contentDescription = stringResource(R.string.about_developer_avatar_desc),
+                modifier = avatar,
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                modifier = avatar.background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = name.take(1).uppercase(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (onFeedbackClick != null) FontWeight.SemiBold else FontWeight.Normal
+            )
+            if (onFeedbackClick != null) {
+                Text(
+                    text = stringResource(R.string.about_github_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable(onClick = onFeedbackClick)
+                )
+            }
         }
     }
 }

@@ -25,9 +25,11 @@
     <string name="about_disclaimer_liability">使用本应用产生的任何后果由使用者自行承担，开发者不承担任何责任。</string>
 
     <string name="about_section_developer">Developer</string>
+    <string name="about_section_contributors">Contributors</string>
     <string name="about_developer_avatar_desc">Developer Avatar</string>
     <string name="about_developer_name">mmmlllnnn</string>
     <string name="about_github_label">GitHub &amp; 反馈问题</string>
     <string name="about_github_url">https://github.com/mmmlllnnn/TongJi_Canvas</string>
+    <string name="about_contributors_url" translatable="false">https://api.github.com/repos/mmmlllnnn/TongJi_Canvas/contributors?per_page=100</string>
     <string name="about_dynamic_content_url">https://raw.githubusercontent.com/mmmlllnnn/TongJi_Canvas/refs/heads/main/explanation.md</string>
 </resources>
