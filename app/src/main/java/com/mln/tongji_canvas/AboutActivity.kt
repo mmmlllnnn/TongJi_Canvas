@@ -39,11 +39,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +61,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.mln.tongji_canvas.BuildConfig
 import com.mln.tongji_canvas.data.ContributorRepository
 import com.mln.tongji_canvas.ui.theme.CanvasPalette
@@ -271,12 +275,7 @@ private fun DeveloperRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
-                AsyncImage(
-                    model = avatarUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                key(avatarUrl) { ContributorAvatar(avatarUrl) }
             }
         }
         Spacer(Modifier.width(10.dp))
@@ -298,6 +297,41 @@ private fun DeveloperRow(
             }
         }
     }
+}
+
+@Composable
+private fun ContributorAvatar(url: String) {
+    val context = LocalContext.current
+    var cachedPainter by remember { mutableStateOf<Painter?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
+    val request = remember(context, url, refreshing) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .apply {
+                if (refreshing) {
+                    // Bypass memory reads so Coil checks disk freshness before going online.
+                    memoryCachePolicy(CachePolicy.WRITE_ONLY)
+                } else {
+                    networkCachePolicy(CachePolicy.DISABLED)
+                }
+            }
+            .build()
+    }
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+        placeholder = cachedPainter,
+        error = cachedPainter,
+        onSuccess = { state ->
+            if (!refreshing) {
+                cachedPainter = state.painter
+                refreshing = true
+            }
+        },
+        onError = { refreshing = true }
+    )
 }
 
 @Composable
