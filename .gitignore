@@ -38,6 +38,9 @@ local.properties
 *.jar
 *.class
 
+# Gradle Wrapper
+!/gradle/wrapper/gradle-wrapper.jar
+
 # Keystore files
 *.jks
 *.keystore
