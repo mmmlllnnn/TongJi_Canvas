@@ -25,6 +25,14 @@
 > 右上方支持从剪贴板导入导出用户信息。
 
 ## 🆕 最新特性
+
+<table>
+  <tr>
+    <td align="center"><img src="./pic/v3.3.0.1.png" width="100%" alt="新版3.0.0"></td>
+    <td align="center"><img src="./pic/v3.3.0.2.png" width="100%" alt="新版3.2.0"></td>
+  </tr>
+</table>
+
 v3.3.0
 - 支持一键全选"全部人员"
 - 重新扫码后仅补签失败账号
@@ -49,12 +57,7 @@ v3.0.0
 ✅ 优化动画和操作逻辑<br>
 ✅ 大幅增加二维码识别速度和准确率<br>
 
-<table>
-  <tr>
-    <td align="center"><img src="./pic/v3.3.0.1.png" width="100%" alt="新版3.0.0"></td>
-    <td align="center"><img src="./pic/v3.3.0.2.png" width="100%" alt="新版3.2.0"></td>
-  </tr>
-</table>
+
 
 左滑信息卡片🈶删除按钮
 
@@ -97,24 +100,49 @@ https://handsome.eu.org/canvas/index.html?_canvas_middle_session=替换为你的
 
 原生 iOS 客户端源码及当前功能范围见 [ios/README.md](ios/README.md)。
 
-因 Apple 安装限制，需要自行构建和签名，暂不提供统一安装包。
+因 Apple 安装限制，仅提供未签名安装包，请自行签名安装。
 
 ## 目录树：
 
-```
+```text
 canvas_batch_sign/
-├── app/       # Android 客户端
-├── ios/       # iOS 客户端
-├── gradle/    # Android 构建工具配置
-└── pic/       # 项目截图与展示图片
+├── .github/workflows/             # GitHub Actions 工作流
+│   ├── build-android-apk.yml      # Android Release 构建验证
+│   ├── build-ios-ipa.yml          # 构建未签名的 iOS IPA
+│   └── pr-check.yml               # 按 PR 改动选择构建平台，汇总检查结果
+├── app/                           # Android 客户端
+│   ├── src/
+│   │   ├── main/                  # 应用源码、资源与清单
+│   │   ├── test/                  # 本地单元测试
+│   │   └── androidTest/           # 设备或模拟器测试
+│   ├── build.gradle.kts           # 应用构建配置与依赖
+│   └── proguard-rules.pro         # Release 混淆规则
+├── ios/                           # iOS 客户端
+│   ├── TongJiCanvas/              # Swift 源码与资源
+│   ├── TongJiCanvas.xcodeproj/    # Xcode 工程与构建方案
+│   ├── Package.swift              # Swift Package 配置
+│   ├── iOS_Demo/                  # iOS 演示截图
+│   └── README.md                  # iOS 使用指南与源码目录树
+├── gradle/
+│   ├── libs.versions.toml         # 插件与依赖版本目录
+│   └── wrapper/                   # Gradle Wrapper 启动程序与版本配置
+├── gradlew                        # Linux / macOS 构建脚本
+├── gradlew.bat                    # Windows 构建脚本
+├── build.gradle.kts               # 项目级 Gradle 配置
+├── settings.gradle.kts            # 模块与依赖仓库配置
+├── gradle.properties              # Gradle 构建参数
+└── pic/                           # 项目截图与展示图片
 ```
 
-```
+### Android 源码
+
+```text
 app/src/main/java/com/mln/tongji_canvas/
 ├── MainActivity.kt               # 主活动，导航控制与更新提示
-├── AboutActivity.kt              # 关于应用页面
+├── AboutActivity.kt              # 关于应用页面与贡献者列表
 ├── data/                         # 数据层
 │   ├── AppUpdateChecker.kt       # 应用更新检查
+│   ├── ContributorRepository.kt  # 获取并缓存 GitHub 贡献者列表
 │   ├── CredentialVerifier.kt     # 账号认证信息验证
 │   ├── SessionModels.kt          # 用户会话、认证信息与课程数据模型
 │   ├── SessionRepository.kt      # 用户会话、课程分组与选择状态存储
