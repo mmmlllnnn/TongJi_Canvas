@@ -76,6 +76,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -86,6 +87,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -983,21 +985,21 @@ private fun MainScreenStats(sessionCount: Int, selectedCount: Int, courseCount: 
                 softWrap = false
             )
         }
-        if (selectedCount > 0) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = if (isDark) CanvasPalette.PurpleAccentContainerDark else CanvasPalette.PurpleAccentContainer,
-                tonalElevation = 0.dp
-            ) {
-                Text(
-                    "已选 $selectedCount 个",
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isDark) CanvasPalette.PurpleAccentMutedDark else CanvasPalette.PurpleAccentMuted,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+        // Keep the badge in layout so toggling selection does not change the row height.
+        Surface(
+            modifier = if (selectedCount > 0) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },
+            shape = RoundedCornerShape(50),
+            color = if (isDark) CanvasPalette.PurpleAccentContainerDark else CanvasPalette.PurpleAccentContainer,
+            tonalElevation = 0.dp
+        ) {
+            Text(
+                "已选 $selectedCount 个",
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isDark) CanvasPalette.PurpleAccentMutedDark else CanvasPalette.PurpleAccentMuted,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
