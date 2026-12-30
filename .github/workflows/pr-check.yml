@@ -1,0 +1,77 @@
+name: PR Checks
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.paths.outputs.android }}
+      ios: ${{ steps.paths.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Detect affected platforms
+        id: paths
+        shell: bash
+        run: |
+          # Compare the PR merge commit with its base, counting both sides of renames.
+          detect() {
+            local platform=$1 status=0
+            shift
+            git diff --quiet --no-renames HEAD^1 HEAD -- .github/workflows/pr-check.yml "$@" || status=$?
+            case "$status" in
+              0) echo "$platform=false" >> "$GITHUB_OUTPUT" ;;
+              1) echo "$platform=true" >> "$GITHUB_OUTPUT" ;;
+              *) exit "$status" ;;
+            esac
+          }
+
+          detect android app/ gradle/ gradlew gradlew.bat gradle.properties \
+            build.gradle.kts settings.gradle.kts .github/workflows/build-android-apk.yml
+          detect ios ios/ .github/workflows/build-ios-ipa.yml \
+            ':(exclude)ios/README.md' ':(exclude)ios/iOS_Demo/**'
+
+  android:
+    name: Android Build
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/build-android-apk.yml
+
+  ios:
+    name: iOS Build
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    uses: ./.github/workflows/build-ios-ipa.yml
+
+  check:
+    name: PR Build Check
+    needs: [changes, android, ios]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require successful builds for all affected platforms
+        env:
+          DETECTION: ${{ needs.changes.result }}
+          ANDROID: ${{ needs.changes.outputs.android }}:${{ needs.android.result }}
+          IOS: ${{ needs.changes.outputs.ios }}:${{ needs.ios.result }}
+        shell: bash
+        run: |
+          echo "Change detection: $DETECTION"
+          echo "Android (required:result): $ANDROID"
+          echo "iOS (required:result): $IOS"
+          [[ "$DETECTION" == success ]]
+          for build in "$ANDROID" "$IOS"; do
+            [[ "$build" == true:success || "$build" == false:skipped ]]
+          done

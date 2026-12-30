@@ -1,0 +1,39 @@
+name: Build unsigned Android APK
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag, or commit to build (defaults to the workflow ref)
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - app/**
+      - gradle/**
+      - gradlew
+      - gradlew.bat
+      - gradle.properties
+      - build.gradle.kts
+      - settings.gradle.kts
+      - .github/workflows/build-android-apk.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Build unsigned Release APKs
+        run: ./gradlew :app:assembleRelease
